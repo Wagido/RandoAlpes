@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RandoAlpes</title>
+<meta name="description" content="Carte 3D des Alpes françaises et du versant italien, avec les itinéraires camptocamp.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<style>
+/* Layout: full-bleed MapLibre 3D map; control card bottom-left; route sheet top-right */
+:root{
+  --sky:#c9d7e3; --sky2:#eef2f5; --ink:#17222c; --muted:#56656f; --card:rgba(248,250,251,.94);
+  --line:rgba(23,34,44,.14); --accent:#c2410c; --label-bg:rgba(255,255,255,.9); --hl:#facc15;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --sky:#0d1620; --sky2:#1b2a38; --ink:#e7edf2; --muted:#93a3af; --card:rgba(17,26,35,.93);
+  --line:rgba(231,237,242,.16); --accent:#fb923c; --label-bg:rgba(17,26,35,.88); --hl:#fde047; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --sky:#0d1620; --sky2:#1b2a38; --ink:#e7edf2; --muted:#93a3af; --card:rgba(17,26,35,.93);
+  --line:rgba(231,237,242,.16); --accent:#fb923c; --label-bg:rgba(17,26,35,.88); --hl:#fde047; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--sky2);color:var(--ink);font-family:var(--f-body);overflow:hidden}
+#map{position:fixed;inset:0;background:linear-gradient(var(--sky2),var(--sky))}
+.panel{position:fixed;z-index:5;background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.card{left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 32px));
+  max-height:calc(100% - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+h1{margin:0;font:700 28px/1 var(--f-display);letter-spacing:.01em;text-transform:uppercase;text-wrap:balance}
+.sub{margin:4px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+h2{margin:0;font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.grp{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 12px var(--f-body);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 10px 5px 8px;cursor:pointer}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.chip .n{font:500 11px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="false"]{opacity:.42}
+.chip[aria-pressed="false"] .dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.btn{font:500 12px var(--f-body);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;padding:6px 10px;cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--sky2);border-color:var(--ink)}
+button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search{position:relative}
+.search input{width:100%;box-sizing:border-box;font:14px var(--f-body);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+.results{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:4px;max-height:220px;overflow:auto}
+.results:empty{display:none}
+.results button{all:unset;box-sizing:border-box;width:100%;display:flex;gap:8px;align-items:baseline;padding:6px 10px;cursor:pointer;font-size:13px}
+.results button:hover,.results button:focus-visible{background:var(--line)}
+.results .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c);align-self:center}
+.results small{color:var(--muted);font-size:11px}
+.ctl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px;font-size:13px}
+.ctl label{color:var(--muted)}
+.ctl output{font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+input[type=range]{width:100%;accent-color:var(--accent)}
+details{border-top:1px solid var(--line);padding-top:10px;font-size:13px;line-height:1.5}
+summary{cursor:pointer;font:600 14px var(--f-display);letter-spacing:.06em;text-transform:uppercase}
+details ol{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+code{font:12px var(--f-mono);background:var(--line);padding:0 3px;border-radius:2px;word-break:break-all}
+.src{font-size:11px;color:var(--muted);line-height:1.4;margin:0}
+.src a{color:inherit}
+.legend{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.legend svg{vertical-align:-2px}
+.sheet{right:max(16px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));width:min(330px,calc(100% - 32px));max-height:calc(55% - 24px)}
+.sheet .pre{margin:0;font-size:12px;color:var(--muted)}
+.sheet h3{margin:2px 0 0;font:700 22px/1.05 var(--f-display);text-wrap:balance}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums}
+.acc{margin:0;padding:0;list-style:none;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.acc li{display:flex;gap:6px;align-items:baseline}
+.acc .k{font:600 10px var(--f-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);min-width:56px}
+.sheet .foot{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sheet a.go{font:600 13px var(--f-body);color:var(--ink);text-decoration:none;border:1px solid var(--ink);border-radius:4px;padding:6px 10px}
+.sheet button.x{font:500 12px var(--f-body);background:none;border:none;color:var(--muted);cursor:pointer;padding:6px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.badge .dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.pk{pointer-events:none;display:flex;flex-direction:column;align-items:center;white-space:nowrap;transform:translateY(-50%)}
+.pk b{font:600 13px/1.1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;background:var(--label-bg);color:var(--ink);padding:3px 6px 2px;border-radius:3px;border:1px solid var(--line)}
+.pk i{font:400 11px/1.2 var(--f-mono);font-style:normal;color:var(--muted);background:var(--label-bg);padding:1px 4px;border-radius:2px;margin-top:2px}
+.pk::after{content:"";width:1px;height:14px;background:var(--ink);opacity:.6}
+.pk.town b{text-transform:none;font-weight:500}
+.wpk{pointer-events:none;font:500 11px var(--f-body);background:var(--label-bg);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:2px 5px;white-space:nowrap;transform:translateY(-16px)}
+#status{position:fixed;inset:0;z-index:4;display:grid;place-items:center;font:500 14px var(--f-mono);color:var(--muted);pointer-events:none}
+#status[hidden],.sheet[hidden],.hideable[hidden]{display:none}
+.toggle-card{display:none}
+@media (max-width:640px){
+  .sheet{max-height:42%}
+  .card{max-height:calc(55% - 24px)}
+  .toggle-card{display:inline-flex}
+}
+.maplibregl-ctrl-group{background:var(--card)!important}
+.filters{display:flex;flex-direction:column;gap:6px}
+.frow{display:grid;grid-template-columns:7.5em 1fr;align-items:center;gap:8px;font-size:13px}
+.frow>span:first-child{color:var(--muted)}
+.range{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);min-width:0}
+.range select{flex:1;min-width:0;font:500 12px var(--f-mono);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:4px 4px}
+.range select.on{border-color:var(--accent);color:var(--accent)}
+.ori .btn{padding:3px 6px;font:500 11px var(--f-mono);min-width:2.6em}
+.count{font:500 12px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div id="map" role="region" aria-label="Carte 3D des Alpes françaises"></div>
+<div id="status">Chargement de la carte…</div>
+
+<section class="panel card" aria-label="Commandes">
+  <div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+    <div>
+      <h1>RandoAlpes</h1>
+      <p class="sub">Alpes françaises et versant italien en 3D, avec <span id="nRoutes">les</span> itinéraires camptocamp<span id="updated"></span>.</p>
+    </div>
+    <button class="btn toggle-card" id="bFold" type="button" aria-expanded="true">Replier</button>
+  </div>
+  <div class="hideable" id="foldable" style="display:flex;flex-direction:column;gap:12px">
+    <div class="grp">
+      <h2>Aller à</h2>
+      <div class="row" id="goto"></div>
+    </div>
+    <div class="grp search">
+      <label for="q"><h2>Chercher un itinéraire</h2></label>
+      <input id="q" type="search" placeholder="Ex. Barre des Écrins, couloir, Dôme…" autocomplete="off">
+      <ul class="results" id="results" aria-label="Résultats"></ul>
+    </div>
+    <div class="grp">
+      <h2 id="actsTitle">Activités</h2>
+      <div class="row" id="acts" role="group" aria-labelledby="actsTitle"></div>
+      <p class="legend">
+        <svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg> fiche (point camptocamp) ·
+        <svg width="22" height="8" aria-hidden="true"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="2.5"/></svg> trace GPS
+      </p>
+    </div>
+    <div class="grp">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <h2>Filtres</h2>
+        <span class="count" id="count" aria-live="polite"></span>
+      </div>
+      <div class="filters" id="filters"></div>
+      <div class="frow"><span>Orientation</span><div class="row ori" id="ori" role="group" aria-label="Orientation"></div></div>
+      <div><button class="btn" id="bReset" type="button">Réinitialiser les filtres</button></div>
+    </div>
+    <div class="row" role="group" aria-label="Affichage">
+      <button class="btn" id="bRoutes" type="button" aria-pressed="true">Itinéraires</button>
+      <button class="btn" id="bShade" type="button" aria-pressed="true">Ombrage</button>
+      <button class="btn" id="bLabels" type="button" aria-pressed="true">Noms</button>
+      <button class="btn" id="b3d" type="button" aria-pressed="true">Relief 3D</button>
+    </div>
+    <div class="ctl">
+      <label for="exag">Exagération</label><input id="exag" type="range" min="1" max="2.5" step="0.1" value="1.3"><output id="exagOut">1.3×</output>
+    </div>
+    <details>
+      <summary>Comment c'est fait</summary>
+      <ol>
+        <li><strong>Relief.</strong> RGE ALTI de l'IGN, découpé à l'avance en tuiles d'environ 7 m sur toutes les zones de montagne. Hors de France, Copernicus DEM à 30 m, fondu le long de la frontière.</li>
+        <li><strong>Photos.</strong> Orthophotos IGN chargées en direct depuis la Géoplateforme, jusqu'à 20 cm par pixel. Hors de France, image satellite Sentinel-2 sans nuages (2023), ~10 m.</li>
+        <li><strong>Itinéraires.</strong> API camptocamp, mise à jour automatique chaque semaine par un robot GitHub Actions. Le code est sur <a href="https://github.com/Wagido/RandoAlpes" target="_blank" rel="noopener">GitHub</a>.</li>
+      </ol>
+    </details>
+    <p class="src">Relief et orthophotos © <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">IGN</a>, Licence Ouverte 2.0 · Côté italien : Copernicus DEM GLO-30 © DLR/Airbus, ESA ; <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2023</a> par EOX (données Copernicus Sentinel modifiées), CC BY-NC-SA 4.0, usage non commercial. Itinéraires © contributeurs <a href="https://www.camptocamp.org/" target="_blank" rel="noopener">camptocamp.org</a>, CC BY-SA 3.0. Le point d'une fiche marque la voie ou le sommet, pas forcément le départ.</p>
+  </div>
+</section>
+
+<section class="panel sheet" id="sheet" aria-live="polite" hidden>
+  <div>
+    <p class="pre" id="sPre"></p>
+    <h3 id="sTitle"></h3>
+  </div>
+  <span class="badge" id="sAct"></span>
+  <dl class="facts" id="sFacts"></dl>
+  <ul class="acc" id="sAcc"></ul>
+  <div class="foot">
+    <a class="go" id="sLink" href="#" target="_blank" rel="noopener">Ouvrir sur camptocamp ↗</a>
+    <button class="btn" id="sShare" type="button">Partager</button>
+    <button class="x" id="sClose" type="button">Fermer</button>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+</body>
+</html>
+<script>
+(() => {
+const status = document.getElementById("status");
+const COLORS = {skitouring:"#2563eb", snow_ice_mixed:"#7c3aed", mountain_climbing:"#ea580c", rock_climbing:"#db2777", hiking:"#16a34a", snowshoeing:"#0891b2", via_ferrata:"#ca8a04", other:"#64748b"};
+const LABELS = {skitouring:"Ski de rando", snow_ice_mixed:"Neige, glace, mixte", mountain_climbing:"Alpinisme rocher", rock_climbing:"Escalade", hiking:"Randonnée", snowshoeing:"Raquettes", via_ferrata:"Via ferrata", other:"Autre"};
+const PLACES = [
+  {n:"Mont Blanc",c:[6.8652,45.8326],a:4806},{n:"Barre des Écrins",c:[6.3567,44.9222],a:4102},{n:"La Meije",c:[6.3081,45.0050],a:3983},
+  {n:"Grande Casse",c:[6.8275,45.4058],a:3855},{n:"Mont Aiguille",c:[5.5539,44.8417],a:2087},
+  {n:"Chamonix",c:[6.8694,45.9237],t:1},{n:"Grenoble",c:[5.7245,45.1885],t:1},{n:"Annecy",c:[6.1294,45.8992],t:1},
+  {n:"Chambéry",c:[5.9178,45.5646],t:1},{n:"Briançon",c:[6.6435,44.8986],t:1},{n:"Gap",c:[6.0786,44.5594],t:1},
+  {n:"Barcelonnette",c:[6.6525,44.3867],t:1},{n:"Val d'Isère",c:[6.9797,45.4485],t:1}
+];
+const GOTO = [
+  {n:"Mont-Blanc",c:[6.86,45.86],z:11.2,b:160,p:66},{n:"Vanoise",c:[6.80,45.38],z:10.6,b:200,p:62},
+  {n:"Écrins",c:[6.33,44.93],z:10.8,b:190,p:64},{n:"Vercors",c:[5.55,44.95],z:10.4,b:120,p:60},
+  {n:"Belledonne",c:[6.03,45.20],z:10.8,b:110,p:62},{n:"Mercantour",c:[7.20,44.16],z:10.6,b:200,p:62},
+  {n:"Vue d'ensemble",c:[6.35,45.15],z:7.3,b:0,p:40}
+];
+
+// ---------- relief : tuiles pré-calculées (tiles/dem), avec repli sur la tuile parente ----------
+const DEMIDX = fetch("tiles/dem/index.json").then(r => { if (!r.ok) throw new Error("relief " + r.status); return r.json(); })
+  .then(idx => Object.fromEntries(Object.entries(idx).map(([z, l]) => [z, new Set(l)])));
+const MASKIDX = fetch("tiles/mask/index.json").then(r => r.json()).then(idx => ({
+  fr: Object.fromEntries(Object.entries(idx.fr).map(([z, l]) => [z, new Set(l)])),
+  border: Object.fromEntries(Object.entries(idx.border).map(([z, l]) => [z, new Set(l)]))}));
+const NOCONV = {premultiplyAlpha:"none", colorSpaceConversion:"none"};
+const bmpCache = new Map();
+function cached(key, make, max = 48){
+  if (bmpCache.has(key)) { const v = bmpCache.get(key); bmpCache.delete(key); bmpCache.set(key, v); return v; }
+  const p = make(); bmpCache.set(key, p); p.catch(() => bmpCache.delete(key));
+  while (bmpCache.size > max) bmpCache.delete(bmpCache.keys().next().value);
+  return p;
+}
+async function fetchBlob(url, signal){
+  const r = await fetch(url, {signal}); if (!r.ok) throw new Error(r.status + " " + url); return r.blob();
+}
+function flatDem(){
+  const c = new OffscreenCanvas(512, 512), x = c.getContext("2d"), v = 32768 + 300;
+  x.fillStyle = `rgb(${v >> 8},${v & 255},0)`; x.fillRect(0, 0, 512, 512); return createImageBitmap(c);
+}
+// Agrandit un morceau de tuile parente en interpolant les altitudes (et non les couleurs codées)
+function upsampleDem(bmp, sx, sy, s){
+  const c = new OffscreenCanvas(s + 1, s + 1), g = c.getContext("2d", {willReadFrequently:true});
+  g.drawImage(bmp, sx, sy, Math.min(s + 1, 512 - sx), Math.min(s + 1, 512 - sy), 0, 0, Math.min(s + 1, 512 - sx), Math.min(s + 1, 512 - sy));
+  const w = Math.min(s + 1, 512 - sx), h = Math.min(s + 1, 512 - sy);
+  const src = g.getImageData(0, 0, w, h).data, H = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) H[i] = src[4*i] * 256 + src[4*i+1] + src[4*i+2] / 256;
+  const out = new ImageData(512, 512), d = out.data, k = s / 512;
+  for (let j = 0; j < 512; j++) {
+    const fy = Math.min(j * k, h - 1), y0 = Math.floor(fy), y1 = Math.min(y0 + 1, h - 1), ty = fy - y0;
+    for (let i = 0; i < 512; i++) {
+      const fx = Math.min(i * k, w - 1), x0 = Math.floor(fx), x1 = Math.min(x0 + 1, w - 1), tx = fx - x0;
+      const v = (H[y0*w+x0] * (1-tx) + H[y0*w+x1] * tx) * (1-ty) + (H[y1*w+x0] * (1-tx) + H[y1*w+x1] * tx) * ty;
+      const q = Math.round(v * 4) / 4, n = Math.floor(q), o = 4 * (j * 512 + i);
+      d[o] = n >> 8; d[o+1] = n & 255; d[o+2] = Math.round((q - n) * 256); d[o+3] = 255;
+    }
+  }
+  const oc = new OffscreenCanvas(512, 512); oc.getContext("2d").putImageData(out, 0, 0);
+  return createImageBitmap(oc, NOCONV);
+}
+maplibregl.addProtocol("dem", async (params, ac) => {
+  const have = await DEMIDX;
+  const [, zs, xs, ys] = params.url.match(/^dem:\/\/(\d+)\/(\d+)\/(\d+)/);
+  let z = +zs, x = +xs, y = +ys, dz = 0;
+  while (z >= 6 && !have[z]?.has(`${x}_${y}`)) { z--; x >>= 1; y >>= 1; dz++; }
+  if (z < 6) return {data: await flatDem()};
+  const url = `tiles/dem/${z}/${x}/${y}.webp`;
+  if (!dz) return {data: await (await fetchBlob(url, ac.signal)).arrayBuffer()};
+  const bmp = await cached(url, () => fetchBlob(url).then(b => createImageBitmap(b, NOCONV)));
+  const s = 512 >> dz, sx = ((+xs) & ((1 << dz) - 1)) * s, sy = ((+ys) & ((1 << dz) - 1)) * s;
+  return {data: await upsampleDem(bmp, sx, sy, s)};
+});
+
+// ---------- photos : IGN en direct en France, Sentinel-2 (EOX) ailleurs ----------
+const IGN = (z, x, y) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&TILEMATRIX=${z}&TILEROW=${y}&TILECOL=${x}&FORMAT=image/jpeg`;
+const EOX = (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/${z}/${y}/${x}.jpg`;
+const EOXMAX = 13;
+async function eoxTile(z, x, y, signal){
+  if (z <= EOXMAX) return createImageBitmap(await fetchBlob(EOX(z, x, y), signal));
+  const dz = z - EOXMAX, X = x >> dz, Y = y >> dz, s = 256 >> dz;
+  const bmp = await cached("eox" + X + "_" + Y, () => fetchBlob(EOX(EOXMAX, X, Y)).then(b => createImageBitmap(b)));
+  return createImageBitmap(bmp, (x & ((1 << dz) - 1)) * s, (y & ((1 << dz) - 1)) * s, s, s, {resizeWidth:256, resizeHeight:256, resizeQuality:"high"});
+}
+maplibregl.addProtocol("photo", async (params, ac) => {
+  const M = await MASKIDX;
+  const [, zs, xs, ys] = params.url.match(/^photo:\/\/(\d+)\/(\d+)\/(\d+)/);
+  const z = +zs, x = +xs, y = +ys, sig = ac.signal;
+  const mz = Math.min(z, 12), mx = x >> (z - mz), my = y >> (z - mz), key = `${mx}_${my}`;
+  const kind = M.fr[mz]?.has(key) ? "fr" : M.border[mz]?.has(key) ? "border" : "out";
+  if (kind === "fr") {
+    try { return {data: await (await fetchBlob(IGN(z, x, y), sig)).arrayBuffer()}; }
+    catch (e) { if (sig.aborted) throw e; return {data: await eoxTile(z, x, y, sig)}; }
+  }
+  if (kind === "out") return {data: await eoxTile(z, x, y, sig)};
+  const [ign, eox, mask] = await Promise.all([
+    fetchBlob(IGN(z, x, y), sig).then(b => createImageBitmap(b)).catch(() => null),
+    eoxTile(z, x, y, sig).catch(() => null),
+    cached(`mask${mz}_${key}`, () => fetchBlob(`tiles/mask/${mz}/${mx}/${my}.png`).then(b => createImageBitmap(b)))]);
+  const c = new OffscreenCanvas(256, 256), g = c.getContext("2d");
+  if (ign) {
+    const dz = z - mz, s = 256 >> dz;
+    g.drawImage(ign, 0, 0, 256, 256);
+    g.globalCompositeOperation = "destination-in";
+    g.drawImage(mask, (x & ((1 << dz) - 1)) * s, (y & ((1 << dz) - 1)) * s, s, s, 0, 0, 256, 256);
+    g.globalCompositeOperation = "destination-over";
+  }
+  if (eox) g.drawImage(eox, 0, 0, 256, 256);
+  return {data: await createImageBitmap(c)};
+});
+
+// ---------- map ----------
+const map = new maplibregl.Map({
+  container: "map",
+  style: {
+    version: 8,
+    sources: {
+      ortho: {type:"raster", tiles:["photo://{z}/{x}/{y}"], tileSize:256, minzoom:6, maxzoom:18},
+      dem:   {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:512, minzoom:6, maxzoom:13, encoding:"terrarium"},
+      demhs: {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:512, minzoom:6, maxzoom:13, encoding:"terrarium"}
+    },
+    layers: [
+      {id:"bg", type:"background", paint:{"background-color":"#acb2b6"}},
+      {id:"ortho", type:"raster", source:"ortho", paint:{"raster-fade-duration":150}},
+      {id:"shade", type:"hillshade", source:"demhs", paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#1b2733", "hillshade-highlight-color":"#ffffff", "hillshade-accent-color":"#1b2733"}}
+    ],
+    terrain: {source:"dem", exaggeration:1.3},
+    sky: {"sky-color":"#b9cde0", "horizon-color":"#e8eef3", "fog-color":"#e8eef3", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.85, "atmosphere-blend":0.6}
+  },
+  center: [6.35, 45.15], zoom: 7.3, pitch: 40, bearing: 0,
+  maxBounds: [[4.6, 43.4], [8.4, 46.9]], maxPitch: 78, minZoom: 6.5, maxZoom: 18, hash: "carte",
+  attributionControl: false
+});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-left");
+map.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
+
+// ---------- labels ----------
+const markers = PLACES.map(p => {
+  const el = document.createElement("div"); el.className = "pk" + (p.t ? " town" : "");
+  el.innerHTML = `<b>${p.n}</b>` + (p.a ? `<i>${p.a.toLocaleString("fr-FR")} m</i>` : "");
+  return new maplibregl.Marker({element: el, anchor: "bottom"}).setLngLat(p.c);
+});
+
+// ---------- data ----------
+let ROUTES = [], ACTS = [], TRACKS = {}, ACCESS = {}, WP = {}, byId = new Map(), activeActs;
+const props = (r, i) => ({i, a:ACTS[r[3]], g:r[9], rk:r[10], sk:r[11], hk:r[12], z:r[7], d:r[8], o:r[13]});
+const fcPoints = () => ({type:"FeatureCollection", features: ROUTES.map((r, i) => ({type:"Feature", id:i, geometry:{type:"Point", coordinates:[r[0], r[1]]}, properties:props(r, i)}))});
+const fcTracks = () => {
+  const f = [];
+  for (const [id, lines] of Object.entries(TRACKS)) { const i = byId.get(+id); if (i == null) continue;
+    f.push({type:"Feature", geometry:{type:"MultiLineString", coordinates:lines}, properties:props(ROUTES[i], i)}); }
+  return {type:"FeatureCollection", features:f};
+};
+const colorExpr = ["match", ["get","a"], ...Object.entries(COLORS).flat(), "#64748b"];
+
+const json = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); });
+Promise.all([json("data/routes.json"), new Promise(res => map.once("load", res))]).then(([data]) => {
+  ROUTES = data.routes; ACTS = data.acts;
+  ROUTES.forEach((r, i) => byId.set(r[2], i));
+  document.getElementById("nRoutes").textContent = ROUTES.length.toLocaleString("fr-FR");
+  if (data.updated) document.getElementById("updated").textContent = ", mis à jour le " + new Date(data.updated).toLocaleDateString("fr-FR");
+  activeActs = new Set(ACTS); ORI = data.ori; buildFilters(data.scales);
+  map.addSource("tracks", {type:"geojson", data: fcTracks()});
+  map.addSource("routes", {type:"geojson", data: fcPoints()});
+  map.addSource("sel", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
+  map.addLayer({id:"tracks", type:"line", source:"tracks", paint:{"line-color":colorExpr, "line-width":["interpolate",["linear"],["zoom"],8,1,12,2.5,15,4], "line-opacity":0.9}, layout:{"line-cap":"round","line-join":"round"}});
+  map.addLayer({id:"routes", type:"circle", source:"routes", paint:{
+    "circle-color":colorExpr, "circle-radius":["interpolate",["linear"],["zoom"],7,1.6,10,3.2,13,5.5,16,8],
+    "circle-stroke-color":"#ffffff", "circle-stroke-width":["interpolate",["linear"],["zoom"],7,0,10,0.8,14,1.5], "circle-pitch-alignment":"map"}});
+  map.addLayer({id:"sel-line", type:"line", source:"sel", filter:["==",["get","k"],"track"], paint:{"line-color":"#facc15","line-width":5,"line-opacity":0.95}, layout:{"line-cap":"round"}});
+  map.addLayer({id:"sel-link", type:"line", source:"sel", filter:["==",["get","k"],"link"], paint:{"line-color":"#facc15","line-width":2.5,"line-dasharray":[1.5,1.5]}});
+  map.addLayer({id:"sel-wp", type:"circle", source:"sel", filter:["==",["get","k"],"wp"], paint:{"circle-color":"#17222c","circle-radius":6,"circle-stroke-color":"#facc15","circle-stroke-width":2.5}});
+  map.addLayer({id:"sel-pt", type:"circle", source:"sel", filter:["==",["get","k"],"pt"], paint:{"circle-color":"#facc15","circle-radius":8,"circle-stroke-color":"#17222c","circle-stroke-width":2}});
+  buildChips(); buildGoto(); applyFilter();
+  markers.forEach(m => m.addTo(map));
+  status.hidden = true;
+  const shared = +new URLSearchParams(location.search).get("course");
+  const fromLink = byId.has(shared) ? byId.get(shared) : null;
+  if (fromLink != null) select(fromLink, !location.hash);
+  // traces GPS, accès et refuges : chargés ensuite, sans bloquer la carte
+  const shards = Array.from({length: data.shards || 16}, (_, k) => json(`data/tracks/${String(k).padStart(2, "0")}.json`).catch(() => ({})));
+  Promise.all([json("data/waypoints.json").catch(() => ({})), ...shards]).then(([wp, ...parts]) => {
+    WP = wp;
+    for (const p of parts) for (const [id, e] of Object.entries(p)) { if (e.t) TRACKS[id] = e.t; if (e.a) ACCESS[id] = e.a; }
+    map.getSource("tracks").setData(fcTracks());
+    if (current != null) select(current, false);
+  });
+}).catch(e => { status.textContent = "Impossible de charger les données : " + e.message; });
+
+// ---------- difficulty filters ----------
+// row fields: 9 global, 10 rock, 11 ski, 12 hiking, 7 alt max, 8 D+, 13 orientation bitmask
+const FIELDS = [
+  {k:"g", col:9,  label:"Alpinisme", scale:"global_rating"},
+  {k:"rk",col:10, label:"Escalade",  scale:"rock_free_rating"},
+  {k:"sk",col:11, label:"Ski",       scale:"ski_rating"},
+  {k:"hk",col:12, label:"Randonnée", scale:"hiking_rating"},
+  {k:"z", col:7,  label:"Altitude max", values:[0,1000,1500,2000,2500,3000,3500,4000,4500,5000], unit:" m"},
+  {k:"d", col:8,  label:"Dénivelé +",   values:[0,250,500,750,1000,1500,2000,2500,3000,4000], unit:" m"}
+];
+const F = {}; let ORI = [], oriSel = new Set();
+function buildFilters(scales){
+  const box = document.getElementById("filters");
+  FIELDS.forEach(f => {
+    const vals = f.values || scales[f.scale];
+    const labels = f.values ? vals.map(v => v.toLocaleString("fr-FR") + f.unit) : vals;
+    const row = document.createElement("div"); row.className = "frow";
+    const id = "f_" + f.k;
+    row.innerHTML = `<span id="${id}_l">${f.label}</span><div class="range"><select id="${id}_a" aria-labelledby="${id}_l" aria-label="minimum"></select>à<select id="${id}_b" aria-labelledby="${id}_l" aria-label="maximum"></select></div>`;
+    const [sa, sb] = row.querySelectorAll("select");
+    labels.forEach((t, i) => { sa.add(new Option(t, i)); sb.add(new Option(t, i)); });
+    sa.value = 0; sb.value = vals.length - 1;
+    F[f.k] = {f, vals, sa, sb, lo:0, hi:vals.length - 1, n:vals.length};
+    const upd = () => { let lo = +sa.value, hi = +sb.value; if (lo > hi) { if (document.activeElement === sa) hi = lo; else lo = hi; sa.value = lo; sb.value = hi; }
+      Object.assign(F[f.k], {lo, hi}); sa.classList.toggle("on", lo > 0); sb.classList.toggle("on", hi < vals.length - 1); applyFilter(); };
+    sa.onchange = upd; sb.onchange = upd;
+    box.appendChild(row);
+  });
+  const ob = document.getElementById("ori");
+  ORI.forEach((o, k) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = o; b.setAttribute("aria-pressed","false");
+    b.onclick = () => { oriSel.has(k) ? oriSel.delete(k) : oriSel.add(k); b.setAttribute("aria-pressed", oriSel.has(k)); applyFilter(); }; ob.appendChild(b); });
+  document.getElementById("bReset").onclick = () => {
+    for (const s of Object.values(F)) { s.sa.value = 0; s.sb.value = s.n - 1; s.lo = 0; s.hi = s.n - 1; s.sa.classList.remove("on"); s.sb.classList.remove("on"); }
+    oriSel.clear(); ob.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed","false")); applyFilter();
+  };
+}
+// numeric fields: value index for alt/D+ is "value ≥ values[lo] and (hi is last or value ≤ values[hi])"
+function passes(r){
+  if (!activeActs.has(ACTS[r[3]])) return false;
+  for (const s of Object.values(F)) {
+    if (s.lo === 0 && s.hi === s.n - 1) continue;
+    const v = r[s.f.col];
+    if (s.f.values) { if (v < s.vals[s.lo] || (s.hi < s.n - 1 && v > s.vals[s.hi]) || (s.lo > 0 && !v)) return false; }
+    else if (v < s.lo || v > s.hi) return false;
+  }
+  if (oriSel.size && ![...oriSel].some(k => r[13] & (1 << k))) return false;
+  return true;
+}
+function applyFilter(){
+  const ex = ["all", ["in", ["get","a"], ["literal", [...activeActs]]]];
+  for (const [k, s] of Object.entries(F)) {
+    if (s.lo === 0 && s.hi === s.n - 1) continue;
+    if (s.f.values) {
+      ex.push([">=", ["get",k], s.vals[s.lo]]);
+      if (s.lo > 0) ex.push([">", ["get",k], 0]);
+      if (s.hi < s.n - 1) ex.push(["<=", ["get",k], s.vals[s.hi]]);
+    } else ex.push([">=", ["get",k], s.lo], ["<=", ["get",k], s.hi]);
+  }
+  if (oriSel.size) ex.push(["any", ...[...oriSel].map(b => ["==", ["%", ["floor", ["/", ["get","o"], 1 << b]], 2], 1])]);
+  map.setFilter("routes", ex); map.setFilter("tracks", ex);
+  let n = 0; for (const r of ROUTES) if (passes(r)) n++;
+  document.getElementById("count").textContent = `${n.toLocaleString("fr-FR")} affichés`;
+}
+function buildChips(){
+  const counts = {}; ROUTES.forEach(r => { const a = ACTS[r[3]]; counts[a] = (counts[a] || 0) + 1; });
+  const box = document.getElementById("acts");
+  Object.keys(COLORS).filter(a => counts[a]).sort((a, b) => counts[b] - counts[a]).forEach(a => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed","true");
+    b.style.setProperty("--c", COLORS[a]);
+    b.innerHTML = `<span class="dot"></span>${LABELS[a]} <span class="n">${counts[a].toLocaleString("fr-FR")}</span>`;
+    b.onclick = () => { activeActs.has(a) ? activeActs.delete(a) : activeActs.add(a); b.setAttribute("aria-pressed", activeActs.has(a)); applyFilter(); };
+    box.appendChild(b);
+  });
+}
+function buildGoto(){
+  const box = document.getElementById("goto");
+  GOTO.forEach(g => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = g.n;
+    b.onclick = () => map.flyTo({center:g.c, zoom:g.z, bearing:g.b, pitch:g.p, duration:3500, essential:true}); box.appendChild(b); });
+}
+
+// ---------- selection ----------
+const sheet = document.getElementById("sheet");
+let wpMarkers = [];
+const KIND = {access:"Accès", hut:"Refuge", gite:"Gîte"};
+let current = null;
+function select(i, fly){
+  current = i;
+  const r = ROUTES[i], id = r[2], a = ACTS[r[3]];
+  const u = new URL(location.href); u.searchParams.set("course", id); history.replaceState(null, "", u);
+  const feats = [], accList = (ACCESS[id] || []).map(w => WP[w]).filter(Boolean);
+  const tr = TRACKS[id];
+  if (tr) feats.push({type:"Feature", geometry:{type:"MultiLineString", coordinates:tr}, properties:{k:"track"}});
+  const start = tr ? tr[0][0] : [r[0], r[1]];
+  const acc = accList.find(w => w[3] === "access") || accList[0];
+  if (acc && !tr) feats.push({type:"Feature", geometry:{type:"LineString", coordinates:[[acc[0],acc[1]], start]}, properties:{k:"link"}});
+  accList.forEach(w => feats.push({type:"Feature", geometry:{type:"Point", coordinates:[w[0],w[1]]}, properties:{k:"wp"}}));
+  feats.push({type:"Feature", geometry:{type:"Point", coordinates:[r[0], r[1]]}, properties:{k:"pt"}});
+  map.getSource("sel").setData({type:"FeatureCollection", features:feats});
+  wpMarkers.forEach(m => m.remove());
+  wpMarkers = accList.map(w => { const el = document.createElement("div"); el.className = "wpk"; el.textContent = w[2];
+    return new maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([w[0], w[1]]).addTo(map); });
+  document.getElementById("sPre").textContent = r[5] || "";
+  document.getElementById("sTitle").textContent = r[4];
+  const b = document.getElementById("sAct"); b.style.setProperty("--c", COLORS[a]); b.innerHTML = `<span class="dot"></span>${LABELS[a]}`;
+  const dl = document.getElementById("sFacts"); dl.innerHTML = "";
+  [["Cotation", r[6] || "—"], ["Altitude max", r[7] ? r[7].toLocaleString("fr-FR") + " m" : "—"], ["Dénivelé +", r[8] ? r[8].toLocaleString("fr-FR") + " m" : "—"], ["Trace GPS", tr ? "oui" : "non (point seul)"]]
+    .forEach(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); });
+  const ul = document.getElementById("sAcc"); ul.innerHTML = "";
+  accList.forEach(w => { const li = document.createElement("li"); li.innerHTML = `<span class="k"></span><span></span>`;
+    li.children[0].textContent = KIND[w[3]] || w[3]; li.children[1].textContent = w[2] + (w[4] ? ` · ${w[4].toLocaleString("fr-FR")} m` : ""); ul.appendChild(li); });
+  document.getElementById("sLink").href = `https://www.camptocamp.org/routes/${id}`;
+  sheet.hidden = false;
+  if (fly) map.flyTo({center:[r[0], r[1]], zoom:Math.max(map.getZoom(), 13), pitch:65, duration:2500, essential:true});
+}
+function clearSel(){ current = null; const u = new URL(location.href); u.searchParams.delete("course"); history.replaceState(null, "", u);
+  sheet.hidden = true; map.getSource("sel")?.setData({type:"FeatureCollection", features:[]}); wpMarkers.forEach(m => m.remove()); wpMarkers = []; }
+document.getElementById("sClose").onclick = clearSel;
+document.getElementById("sShare").onclick = async () => {
+  const b = document.getElementById("sShare"), url = location.href, title = ROUTES[current]?.[4] || "RandoAlpes";
+  try {
+    if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({title, url});
+    else { await navigator.clipboard.writeText(url); b.textContent = "Lien copié"; setTimeout(() => b.textContent = "Partager", 2000); }
+  } catch (e) { if (e.name !== "AbortError") prompt("Lien à copier :", url); }
+};
+for (const layer of ["routes","tracks"]) {
+  map.on("click", layer, e => { const f = e.features[0]; if (f) select(f.properties.i, false); });
+  map.on("mouseenter", layer, () => map.getCanvas().style.cursor = "pointer");
+  map.on("mouseleave", layer, () => map.getCanvas().style.cursor = "");
+}
+
+// ---------- search ----------
+const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+let NORM = null;
+const q = document.getElementById("q"), res = document.getElementById("results");
+q.addEventListener("input", () => {
+  const t = norm(q.value.trim()); res.innerHTML = "";
+  if (t.length < 3 || !ROUTES.length) return;
+  NORM ||= ROUTES.map(r => norm(r[5] + " " + r[4]));
+  const words = t.split(/\s+/), hits = [];
+  for (let i = 0; i < ROUTES.length && hits.length < 30; i++) if (passes(ROUTES[i]) && words.every(w => NORM[i].includes(w))) hits.push(i);
+  hits.forEach(i => { const r = ROUTES[i], li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.style.setProperty("--c", COLORS[ACTS[r[3]]]);
+    b.innerHTML = `<span class="dot"></span><span><span></span><br><small></small></span>`;
+    b.querySelector("span span").textContent = r[4]; b.querySelector("small").textContent = [r[5], r[6]].filter(Boolean).join(" · ");
+    b.onclick = () => { select(i, true); res.innerHTML = ""; }; li.appendChild(b); res.appendChild(li); });
+});
+
+// ---------- controls ----------
+function toggle(id, fn){ const b = document.getElementById(id); b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", on); fn(on); }; }
+toggle("bRoutes", on => { for (const l of ["routes","tracks"]) map.setLayoutProperty(l, "visibility", on ? "visible" : "none"); });
+toggle("bShade", on => map.setLayoutProperty("shade", "visibility", on ? "visible" : "none"));
+toggle("bLabels", on => markers.forEach(m => on ? m.addTo(map) : m.remove()));
+let exag = 1.3;
+toggle("b3d", on => map.setTerrain(on ? {source:"dem", exaggeration:exag} : null));
+const exagIn = document.getElementById("exag"), exagOut = document.getElementById("exagOut");
+exagIn.addEventListener("input", () => { exag = +exagIn.value; exagOut.textContent = exag.toFixed(1) + "×"; if (map.getTerrain()) map.setTerrain({source:"dem", exaggeration:exag}); });
+const fold = document.getElementById("bFold"), foldable = document.getElementById("foldable");
+fold.onclick = () => { const open = foldable.hidden; foldable.hidden = !open; fold.setAttribute("aria-expanded", open); fold.textContent = open ? "Replier" : "Déplier"; };
+if (matchMedia("(max-width:640px)").matches) fold.click();
+})();
+</script>
+</body>
+</html>

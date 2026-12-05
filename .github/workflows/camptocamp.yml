@@ -1,0 +1,37 @@
+name: Mise à jour camptocamp
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # chaque lundi vers 4 h (heure de Paris)
+  workflow_dispatch:        # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: camptocamp
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            data
+            scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Télécharger les nouveautés camptocamp
+        run: python scripts/update_camptocamp.py
+      - name: Enregistrer les données
+        run: |
+          git config user.name "RandoAlpes (robot)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
+          git commit -m "Données camptocamp du $(date +%F)"
+          git push
