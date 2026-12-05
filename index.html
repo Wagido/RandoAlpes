@@ -232,7 +232,7 @@ function upsampleDem(bmp, sx, sy, s){
     for (let i = 0; i < 512; i++) {
       const fx = Math.min(i * k, w - 1), x0 = Math.floor(fx), x1 = Math.min(x0 + 1, w - 1), tx = fx - x0;
       const v = (H[y0*w+x0] * (1-tx) + H[y0*w+x1] * tx) * (1-ty) + (H[y1*w+x0] * (1-tx) + H[y1*w+x1] * tx) * ty;
-      const q = Math.round(v * 4) / 4, n = Math.floor(q), o = 4 * (j * 512 + i);
+      const q = Math.round(v * 2) / 2, n = Math.floor(q), o = 4 * (j * 512 + i);
       d[o] = n >> 8; d[o+1] = n & 255; d[o+2] = Math.round((q - n) * 256); d[o+3] = 255;
     }
   }

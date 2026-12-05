@@ -77,7 +77,7 @@ def height(z,x,y):
     c=cop(B)
     return np.where(np.isnan(c),i,w*i+(1-w)*np.nan_to_num(c))
 def terrarium(h):
-    v=np.round((np.clip(h,-1000,9000)+32768)*4)/4
+    v=np.round((np.clip(h,-1000,9000)+32768)*2)/2
     i=np.floor(v); f=np.round((v-i)*256)
     return Image.fromarray(np.stack([(i//256).astype(np.uint8),(i%256).astype(np.uint8),f.astype(np.uint8)],2))
 def save(z,x,y,h):
