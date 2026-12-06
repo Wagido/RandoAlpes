@@ -182,6 +182,7 @@ code{font:12px var(--f-mono);background:var(--line);padding:0 3px;border-radius:
 <script>
 (() => {
 const status = document.getElementById("status");
+const hadView = location.hash.includes("carte=");
 const COLORS = {skitouring:"#2563eb", snow_ice_mixed:"#7c3aed", mountain_climbing:"#ea580c", rock_climbing:"#db2777", hiking:"#16a34a", snowshoeing:"#0891b2", via_ferrata:"#ca8a04", other:"#64748b"};
 const LABELS = {skitouring:"Ski de rando", snow_ice_mixed:"Neige, glace, mixte", mountain_climbing:"Alpinisme rocher", rock_climbing:"Escalade", hiking:"Randonnée", snowshoeing:"Raquettes", via_ferrata:"Via ferrata", other:"Autre"};
 const PLACES = [
@@ -356,7 +357,7 @@ Promise.all([json("data/routes.json"), new Promise(res => map.once("load", res))
   status.hidden = true;
   const shared = +new URLSearchParams(location.search).get("course");
   const fromLink = byId.has(shared) ? byId.get(shared) : null;
-  if (fromLink != null) select(fromLink, !location.hash);
+  if (fromLink != null) select(fromLink, !hadView);
   // traces GPS, accès et refuges : chargés ensuite, sans bloquer la carte
   const shards = Array.from({length: data.shards || 16}, (_, k) => json(`data/tracks/${String(k).padStart(2, "0")}.json`).catch(() => ({})));
   Promise.all([json("data/waypoints.json").catch(() => ({})), ...shards]).then(([wp, ...parts]) => {
