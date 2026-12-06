@@ -99,6 +99,18 @@ code{font:12px var(--f-mono);background:var(--line);padding:0 3px;border-radius:
 .range select.on{border-color:var(--accent);color:var(--accent)}
 .ori .btn{padding:3px 6px;font:500 11px var(--f-mono);min-width:2.6em}
 .count{font:500 12px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+/* Boussole, coordonnées, survol */
+.hud{position:fixed;z-index:5;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(44px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.compass{width:64px;height:64px;border-radius:50%;background:var(--card);border:1px solid var(--line);backdrop-filter:blur(8px);cursor:pointer;padding:0;display:grid;place-items:center}
+.compass svg{width:56px;height:56px;transition:transform .08s linear}
+.coords{font:500 12px var(--f-mono);font-variant-numeric:tabular-nums;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:6px 8px;color:var(--ink);text-align:right;line-height:1.45;cursor:copy;min-width:17ch}
+.coords small{color:var(--muted);font-size:11px}
+.fly{background:var(--card);border:1px solid var(--line);border-radius:6px;backdrop-filter:blur(8px);padding:8px;display:grid;grid-template-columns:repeat(3,40px);gap:4px}
+.fly[hidden]{display:none}
+.fly button{height:36px;font:600 16px var(--f-body);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:4px;cursor:pointer;touch-action:none;user-select:none}
+.fly button:active,.fly button.on{background:var(--ink);color:var(--sky2)}
+.fly p{grid-column:1/-1;margin:2px 0 0;font-size:11px;color:var(--muted);line-height:1.35;max-width:128px}
+.maplibregl-ctrl-top-left{left:auto;right:0;top:auto;bottom:0}
 </style>
 </head>
 <body>
@@ -145,6 +157,8 @@ code{font:12px var(--f-mono);background:var(--line);padding:0 3px;border-radius:
       <button class="btn" id="bShade" type="button" aria-pressed="true">Ombrage</button>
       <button class="btn" id="bLabels" type="button" aria-pressed="true">Noms</button>
       <button class="btn" id="b3d" type="button" aria-pressed="true">Relief 3D</button>
+      <button class="btn" id="bFly" type="button" aria-pressed="false">Survol 3D</button>
+      <button class="btn" id="bOrbit" type="button" aria-pressed="false">Tour du sommet</button>
     </div>
     <div class="ctl">
       <label for="exag">Exagération</label><input id="exag" type="range" min="1" max="2.5" step="0.1" value="1.3"><output id="exagOut">1.3×</output>
@@ -161,6 +175,26 @@ code{font:12px var(--f-mono);background:var(--line);padding:0 3px;border-radius:
   </div>
 </section>
 
+<div class="hud">
+  <div class="fly" id="fly" hidden aria-label="Commandes de survol">
+    <button type="button" data-k="yl" title="Tourner à gauche (A)">⟲</button>
+    <button type="button" data-k="fw" title="Avancer (Z ou ↑)">↑</button>
+    <button type="button" data-k="yr" title="Tourner à droite (E)">⟳</button>
+    <button type="button" data-k="lf" title="Gauche (Q ou ←)">←</button>
+    <button type="button" data-k="bw" title="Reculer (S ou ↓)">↓</button>
+    <button type="button" data-k="rt" title="Droite (D ou →)">→</button>
+    <button type="button" data-k="up" title="Monter (R)">＋</button>
+    <button type="button" data-k="tl" title="Incliner (T / G)">⦟</button>
+    <button type="button" data-k="dn" title="Descendre (F)">－</button>
+    <p>Clavier : ZQSD ou flèches, A/E tourner, R/F altitude, T/G inclinaison, Maj = rapide.</p>
+  </div>
+  <button class="compass" id="compass" type="button" title="Remettre le nord en haut" aria-label="Boussole : remettre le nord en haut">
+    <svg viewBox="-30 -30 60 60" aria-hidden="true"><circle r="27" fill="none" stroke="currentColor" stroke-opacity=".25"/>
+      <path d="M0-24 7 0H-7Z" fill="#dc2626"/><path d="M0 24 7 0H-7Z" fill="currentColor" fill-opacity=".55"/>
+      <text y="-12" x="13" font-size="9" font-weight="700" fill="#dc2626" font-family="sans-serif">N</text></svg>
+  </button>
+  <div class="coords" id="coords" title="Cliquer pour copier les coordonnées" role="status">—</div>
+</div>
 <section class="panel sheet" id="sheet" aria-live="polite" hidden>
   <div>
     <p class="pre" id="sPre"></p>
@@ -473,7 +507,7 @@ function select(i, fly){
   document.getElementById("sTitle").textContent = r[4];
   const b = document.getElementById("sAct"); b.style.setProperty("--c", COLORS[a]); b.innerHTML = `<span class="dot"></span>${LABELS[a]}`;
   const dl = document.getElementById("sFacts"); dl.innerHTML = "";
-  [["Cotation", r[6] || "—"], ["Altitude max", r[7] ? r[7].toLocaleString("fr-FR") + " m" : "—"], ["Dénivelé +", r[8] ? r[8].toLocaleString("fr-FR") + " m" : "—"], ["Trace GPS", tr ? "oui" : "non (point seul)"]]
+  [["Cotation", r[6] || "—"], ["Point", `${r[1].toFixed(5)}, ${r[0].toFixed(5)}`], ["Altitude max", r[7] ? r[7].toLocaleString("fr-FR") + " m" : "—"], ["Dénivelé +", r[8] ? r[8].toLocaleString("fr-FR") + " m" : "—"], ["Trace GPS", tr ? "oui" : "non (point seul)"]]
     .forEach(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; dl.append(dt, dd); });
   const ul = document.getElementById("sAcc"); ul.innerHTML = "";
   accList.forEach(w => { const li = document.createElement("li"); li.innerHTML = `<span class="k"></span><span></span>`;
@@ -520,6 +554,82 @@ function toggle(id, fn){ const b = document.getElementById(id); b.onclick = () =
 toggle("bRoutes", on => { for (const l of ["routes","tracks"]) map.setLayoutProperty(l, "visibility", on ? "visible" : "none"); });
 toggle("bShade", on => map.setLayoutProperty("shade", "visibility", on ? "visible" : "none"));
 toggle("bLabels", on => markers.forEach(m => on ? m.addTo(map) : m.remove()));
+
+// ---------- boussole ----------
+const compassSvg = document.querySelector("#compass svg");
+const updCompass = () => compassSvg.style.transform = `rotateX(${map.getPitch() * 0.6}deg) rotate(${-map.getBearing()}deg)`;
+map.on("rotate", updCompass); map.on("pitch", updCompass); updCompass();
+document.getElementById("compass").onclick = () => map.easeTo({bearing: 0, duration: 800});
+
+// ---------- coordonnées ----------
+const coordsEl = document.getElementById("coords");
+const fmt = (v, p, n) => `${Math.abs(v).toFixed(5)}° ${v >= 0 ? p : n}`;
+let lastLL = null;
+function showLL(ll){
+  lastLL = ll;
+  const z = map.getTerrain() ? map.queryTerrainElevation(ll) : null;
+  const ex = map.getTerrain()?.exaggeration || 1;
+  coordsEl.innerHTML = `${fmt(ll.lat, "N", "S")}<br>${fmt(ll.lng, "E", "O")}` + (z != null ? `<br><small>alt. ≈ ${Math.round(z / ex).toLocaleString("fr-FR")} m</small>` : "");
+}
+map.on("mousemove", e => showLL(e.lngLat));
+map.on("moveend", () => { if (matchMedia("(pointer:coarse)").matches) showLL(map.getCenter()); });
+map.on("load", () => showLL(map.getCenter()));
+coordsEl.onclick = async () => {
+  if (!lastLL) return;
+  const t = `${lastLL.lat.toFixed(5)}, ${lastLL.lng.toFixed(5)}`;
+  try { await navigator.clipboard.writeText(t); coordsEl.dataset.old = coordsEl.innerHTML; coordsEl.textContent = "Copié : " + t; setTimeout(() => showLL(lastLL), 1500); }
+  catch { prompt("Coordonnées :", t); }
+};
+
+// ---------- survol 3D ----------
+const flyBox = document.getElementById("fly"), keys = new Set();
+const KEYMAP = {z:"fw", w:"fw", ArrowUp:"fw", s:"bw", ArrowDown:"bw", q:"lf", ArrowLeft:"lf", d:"rt", ArrowRight:"rt",
+                a:"yl", e:"yr", r:"up", f:"dn", t:"tl", g:"tu"};
+let flying = false, fast = false, lastT = 0;
+function flyLoop(t){
+  if (!flying && !orbiting) return;
+  const dt = Math.min((t - (lastT || t)) / 1000, 0.1); lastT = t;
+  if (orbiting && !keys.size) map.setBearing(map.getBearing() + 6 * dt);
+  if (keys.size) {
+    const zoom = map.getZoom(), b = map.getBearing() * Math.PI / 180;
+    const step = (fast ? 3 : 1) * dt * 900 * Math.pow(2, 13 - zoom);  // mètres
+    let fx = 0, fy = 0;
+    if (keys.has("fw")) fy += 1; if (keys.has("bw")) fy -= 1;
+    if (keys.has("rt")) fx += 1; if (keys.has("lf")) fx -= 1;
+    const c = map.getCenter(), mLat = 111320, mLng = 111320 * Math.cos(c.lat * Math.PI / 180);
+    const de = fx * Math.cos(b) + fy * Math.sin(b), dn = fy * Math.cos(b) - fx * Math.sin(b);
+    const opts = {center: [c.lng + de * step / mLng, c.lat + dn * step / mLat]};
+    if (keys.has("yl")) opts.bearing = map.getBearing() - 45 * dt;
+    if (keys.has("yr")) opts.bearing = map.getBearing() + 45 * dt;
+    if (keys.has("up")) opts.zoom = zoom - 0.8 * dt;
+    if (keys.has("dn")) opts.zoom = zoom + 0.8 * dt;
+    if (keys.has("tl")) opts.pitch = Math.min(map.getPitch() + 25 * dt, 85);
+    if (keys.has("tu")) opts.pitch = Math.max(map.getPitch() - 25 * dt, 0);
+    map.jumpTo(opts);
+  }
+  requestAnimationFrame(flyLoop);
+}
+const startLoop = () => { lastT = 0; requestAnimationFrame(flyLoop); };
+addEventListener("keydown", e => {
+  if (!flying || e.target.matches("input,select,textarea")) return;
+  const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; fast = e.shiftKey;
+  if (k) { keys.add(k); e.preventDefault(); }
+});
+addEventListener("keyup", e => { const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; fast = e.shiftKey; if (k) keys.delete(k); });
+addEventListener("blur", () => keys.clear());
+flyBox.querySelectorAll("button").forEach(b => {
+  const k = b.dataset.k, on = e => { e.preventDefault(); keys.add(k); b.classList.add("on"); }, off = () => { keys.delete(k); b.classList.remove("on"); };
+  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+});
+let orbiting = false;
+toggle("bFly", on => {
+  flying = on; flyBox.hidden = !on; keys.clear();
+  if (on) { map.keyboard.disable(); if (map.getPitch() < 55) map.easeTo({pitch: 70, duration: 800}); startLoop(); }
+  else map.keyboard.enable();
+});
+toggle("bOrbit", on => { orbiting = on; if (on) { if (map.getPitch() < 50) map.easeTo({pitch: 65, duration: 800}); startLoop(); } });
+map.on("mousedown", () => { if (orbiting) document.getElementById("bOrbit").click(); });
+map.on("touchstart", () => { if (orbiting) document.getElementById("bOrbit").click(); });
 let exag = 1.3;
 toggle("b3d", on => map.setTerrain(on ? {source:"dem", exaggeration:exag} : null));
 const exagIn = document.getElementById("exag"), exagOut = document.getElementById("exagOut");
