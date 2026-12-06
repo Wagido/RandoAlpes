@@ -354,15 +354,15 @@ const map = new maplibregl.Map({
     glyphs: "https://data.geopf.fr/annexes/ressources/vectorTiles/fonts/{fontstack}/{range}.pbf",
     sprite: "https://data.geopf.fr/annexes/ressources/vectorTiles/styles/PLAN.IGN/sprite/PlanIgn",
     sources: {
-      plan:  {type:"vector", tiles:["https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf"], minzoom:0, maxzoom:18, attribution:""},
+      plan:  {type:"vector", tiles:["https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf"], minzoom:0, maxzoom:15, attribution:""},
       ortho: {type:"raster", tiles:["photo://ortho/{z}/{x}/{y}"], tileSize:256, minzoom:6, maxzoom:18},
-      dem:   {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:512, minzoom:6, maxzoom:13, encoding:"terrarium"},
-      demhs: {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:512, minzoom:6, maxzoom:13, encoding:"terrarium"}
+      dem:   {type:"raster-dem", tiles:["dem://{z}/{x}/{y}"], tileSize:512, minzoom:6, maxzoom:13, encoding:"terrarium"}
+
     },
     layers: [
       {id:"bg", type:"background", paint:{"background-color":"#acb2b6"}},
       {id:"ortho", type:"raster", source:"ortho", paint:{"raster-fade-duration":150}},
-      {id:"shade", type:"hillshade", source:"demhs", paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#1b2733", "hillshade-highlight-color":"#ffffff", "hillshade-accent-color":"#1b2733"}}
+      {id:"shade", type:"hillshade", source:"dem", paint:{"hillshade-exaggeration":0.35, "hillshade-shadow-color":"#1b2733", "hillshade-highlight-color":"#ffffff", "hillshade-accent-color":"#1b2733"}}
     ],
     terrain: {source:"dem", exaggeration:1.3},
     sky: {"sky-color":"#b9cde0", "horizon-color":"#e8eef3", "fog-color":"#e8eef3", "sky-horizon-blend":0.6, "horizon-fog-blend":0.6, "fog-ground-blend":0.85, "atmosphere-blend":0.6}
@@ -371,6 +371,7 @@ const map = new maplibregl.Map({
   maxBounds: [[4.6, 43.4], [8.4, 46.9]], maxPitch: 78, minZoom: 6.5, maxZoom: 18, hash: "carte",
   attributionControl: false
 });
+window.__map = map;  // pour la console du navigateur
 map.addControl(new maplibregl.NavigationControl({visualizePitch:true}), "top-left");
 map.addControl(new maplibregl.ScaleControl({unit:"metric"}), "bottom-right");
 
@@ -682,7 +683,7 @@ function addIgnLayers(){
         filter:["in", ["get","symbo"], ["literal", kinds]], layout:{"line-join":"round"}, paint});
     }
   }
-  for (const l of IGN_LABELS) { try { map.addLayer(l); } catch (e) { console.warn("calque", l.id, e.message); } }
+  for (const l of IGN_LABELS) { l.minzoom = Math.max(l.minzoom || 0, 11); try { map.addLayer(l); } catch (e) { console.warn("calque", l.id, e.message); } }
 }
 const TRAIL_IDS = () => TRAIL_SRC.flatMap(sl => ["trail-case-" + sl, "trail-chemin-" + sl, "trail-sentier-" + sl]);
 let exag = 1.3;
