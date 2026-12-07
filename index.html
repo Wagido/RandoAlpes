@@ -166,6 +166,7 @@ code{font:12px var(--f-mono);background:var(--line);padding:0 3px;border-radius:
       <button class="btn" id="bLabels" type="button" aria-pressed="true">Noms</button>
       <button class="btn" id="bTrails" type="button" aria-pressed="true">Sentiers</button>
       <button class="btn" id="b3d" type="button" aria-pressed="true">Relief 3D</button>
+      <button class="btn" id="bLite" type="button" aria-pressed="false" title="Moins de détail chargé : plus rapide sur une connexion lente ou un ordinateur modeste">Mode léger</button>
       <button class="btn" id="bFly" type="button" aria-pressed="false">Survol 3D</button>
       <button class="btn" id="bOrbit" type="button" aria-pressed="false">Tour du sommet</button>
     </div>
@@ -686,6 +687,41 @@ function addIgnLayers(){
   for (const l of IGN_LABELS) { l.minzoom = Math.max(l.minzoom || 0, 11); try { map.addLayer(l); } catch (e) { console.warn("calque", l.id, e.message); } }
 }
 const TRAIL_IDS = () => TRAIL_SRC.flatMap(sl => ["trail-case-" + sl, "trail-chemin-" + sl, "trail-sentier-" + sl]);
+
+// ---------- mode léger ----------
+// Moins de détail : photos jusqu'au niveau 15 (~5 m) au lieu de 18, relief jusqu'au niveau 12 (~13 m),
+// plan IGN jusqu'au 14, et affichage en résolution standard sur les écrans haute définition.
+const LITE = {ortho:15, dem:12, plan:14}, FULL = {ortho:18, dem:13, plan:15};
+function rebuildSource(id, maxzoom){
+  const st = map.getStyle(), src = st.sources[id];
+  if (!src || src.maxzoom === maxzoom) return;
+  if (id === "ortho") src.tiles = map.getSource("ortho").tiles || src.tiles;
+  const order = st.layers.map(l => l.id);
+  const users = st.layers.filter(l => l.source === id);
+  const terrain = map.getTerrain();
+  if (terrain && terrain.source === id) map.setTerrain(null);
+  users.forEach(l => map.removeLayer(l.id));
+  map.removeSource(id);
+  map.addSource(id, {...src, maxzoom});
+  users.forEach(l => {
+    const next = order.slice(order.indexOf(l.id) + 1).find(n => map.getLayer(n));
+    map.addLayer(l, next);
+  });
+  if (terrain && terrain.source === id) map.setTerrain(terrain);
+}
+function setLite(on){
+  const z = on ? LITE : FULL;
+  for (const id of ["ortho", "dem", "plan"]) rebuildSource(id, z[id]);
+  map.setPixelRatio(on ? 1 : devicePixelRatio);
+  document.getElementById("bLite").setAttribute("aria-pressed", on);
+  try { localStorage.setItem("randoalpes-lite", on ? "1" : "0"); } catch (e) {}
+}
+document.getElementById("bLite").onclick = () => setLite(document.getElementById("bLite").getAttribute("aria-pressed") !== "true");
+map.once("load", () => {
+  let want = null; try { want = localStorage.getItem("randoalpes-lite"); } catch (e) {}
+  const c = navigator.connection, slow = c && (c.saveData || /(^|-)2g|3g/.test(c.effectiveType || ""));
+  if (want === "1" || (want === null && slow)) setLite(true);
+});
 let exag = 1.3;
 toggle("b3d", on => map.setTerrain(on ? {source:"dem", exaggeration:exag} : null));
 const exagIn = document.getElementById("exag"), exagOut = document.getElementById("exagOut");
